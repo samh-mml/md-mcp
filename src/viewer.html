@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>md-mcp</title>
+<link rel="stylesheet" href="/assets/hljs-light.css" media="screen and (prefers-color-scheme: light), print">
+<link rel="stylesheet" href="/assets/hljs-dark.css" media="screen and (prefers-color-scheme: dark)">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de;
+    --panel: #f6f8fa; --accent: #0969da; --code-bg: #f6f8fa;
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --border: #30363d;
+      --panel: #161b22; --accent: #4493f8; --code-bg: #161b22;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .sidebar {
+    width: 250px; flex: none; display: flex; flex-direction: column;
+    background: var(--panel); border-right: 1px solid var(--border);
+  }
+  .sidebar select {
+    margin: 10px; padding: 6px 8px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 13px;
+  }
+  .pages { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  .pages li {
+    padding: 7px 14px; font-size: 13px; cursor: pointer; display: flex;
+    align-items: center; gap: 8px; border-left: 3px solid transparent;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted);
+  }
+  .pages li:hover { color: var(--fg); }
+  .pages li.active { color: var(--fg); border-left-color: var(--accent); background: var(--bg); }
+  .pages li .dot {
+    flex: none; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent); visibility: hidden;
+  }
+  .pages li.unseen .dot { visibility: visible; }
+  .pages li .label { overflow: hidden; text-overflow: ellipsis; }
+  .nav {
+    display: flex; align-items: center; gap: 6px; padding: 10px;
+    border-top: 1px solid var(--border); font-size: 13px;
+  }
+  .nav button {
+    border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 13px;
+  }
+  .nav button:disabled { opacity: 0.4; cursor: default; }
+  .nav .counter { flex: 1; text-align: center; color: var(--muted); }
+  #tail.on { border-color: var(--accent); color: var(--accent); }
+  main { flex: 1; overflow-y: auto; }
+  .content { max-width: 860px; margin: 0 auto; padding: 36px 44px 90px; line-height: 1.6; }
+  .content h1, .content h2 { border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .content pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 13px;
+  }
+  .content code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .content :not(pre) > code {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 5px; font-size: 0.9em;
+  }
+  .content table { border-collapse: collapse; margin: 14px 0; display: block; overflow-x: auto; }
+  .content th, .content td { border: 1px solid var(--border); padding: 6px 12px; }
+  .content th { background: var(--panel); }
+  .content blockquote {
+    margin: 14px 0; padding: 2px 16px; color: var(--muted);
+    border-left: 4px solid var(--border);
+  }
+  .content img, .content .mermaid svg { max-width: 100%; }
+  .content a { color: var(--accent); }
+  .content .empty { color: var(--muted); text-align: center; margin-top: 30vh; }
+  .content input[type="checkbox"] { margin-right: 6px; }
+
+  @media print {
+    body { display: block; height: auto; background: #fff; color: #000; }
+    .sidebar { display: none; }
+    main { overflow: visible; }
+    .content { max-width: none; padding: 0; }
+    .content pre { border: 1px solid #ccc; background: #fff; }
+    .content pre, .content code { white-space: pre-wrap; word-break: break-word; }
+    .content pre, .content tr { break-inside: avoid; }
+    .content table { display: table; width: 100%; }
+    .content a { color: #000; }
+    .mermaid svg { max-width: 100% !important; height: auto !important; }
+  }
+</style>
+</head>
+<body>
+<nav class="sidebar">
+  <select id="session" title="Session"></select>
+  <ul class="pages" id="pages"></ul>
+  <div class="nav">
+    <button id="prev" title="Previous page (Left arrow)">&#9664;</button>
+    <span class="counter" id="counter">0/0</span>
+    <button id="next" title="Next page (Right arrow)">&#9654;</button>
+    <button id="tail" class="on" title="Tail live (t)">&#9679;</button>
+  </div>
+</nav>
+<main id="main"><article class="content" id="content"><p class="empty">Waiting for pages...</p></article></main>
+
+<script src="/assets/mermaid.js"></script>
+<script>
+  mermaid.initialize({ startOnLoad: false });
+
+  const els = {
+    session: document.getElementById('session'),
+    pages: document.getElementById('pages'),
+    prev: document.getElementById('prev'),
+    next: document.getElementById('next'),
+    counter: document.getElementById('counter'),
+    tail: document.getElementById('tail'),
+    main: document.getElementById('main'),
+    content: document.getElementById('content'),
+  };
+
+  const state = { sessions: [], sessionId: null, pageIndex: -1, tail: true };
+  const current = () => state.sessions.find((s) => s.id === state.sessionId);
+
+  function selectSession(id) {
+    state.sessionId = id;
+    const s = current();
+    state.pageIndex = s && s.pages.length ? s.pages.length - 1 : -1;
+    showPage({ scrollTop: true });
+  }
+
+  function setTail(on) {
+    state.tail = on;
+    els.tail.classList.toggle('on', on);
+    if (on) {
+      const s = current();
+      if (s && s.pages.length) {
+        state.pageIndex = s.pages.length - 1;
+        showPage({ scrollTop: true });
+      }
+    }
+  }
+
+  function go(delta) {
+    const s = current();
+    if (!s) return;
+    const i = state.pageIndex + delta;
+    if (i < 0 || i >= s.pages.length) return;
+    state.pageIndex = i;
+    setTailOffThenShow();
+  }
+
+  function setTailOffThenShow() {
+    state.tail = false;
+    els.tail.classList.remove('on');
+    showPage({ scrollTop: true });
+  }
+
+  function renderSidebar() {
+    const s = current();
+    els.session.innerHTML = '';
+    for (const sess of state.sessions) {
+      const opt = document.createElement('option');
+      opt.value = sess.id;
+      opt.textContent = sess.label;
+      opt.selected = sess.id === state.sessionId;
+      els.session.appendChild(opt);
+    }
+    els.pages.innerHTML = '';
+    if (s) {
+      s.pages.forEach((p, i) => {
+        const li = document.createElement('li');
+        li.className = (i === state.pageIndex ? 'active ' : '') + (p.unseen ? 'unseen' : '');
+        li.innerHTML = '<span class="dot"></span><span class="label"></span>';
+        li.querySelector('.label').textContent = p.title;
+        li.onclick = () => { state.pageIndex = i; setTailOffThenShow(); };
+        els.pages.appendChild(li);
+      });
+    }
+    const n = s ? s.pages.length : 0;
+    els.counter.textContent = `${state.pageIndex + 1}/${n}`;
+    els.prev.disabled = state.pageIndex <= 0;
+    els.next.disabled = state.pageIndex >= n - 1;
+  }
+
+  function showPage(opts = {}) {
+    const s = current();
+    const p = s && s.pages[state.pageIndex];
+    if (p) {
+      els.content.innerHTML = p.html;
+      p.unseen = false;
+      document.title = p.title;
+      const nodes = els.content.querySelectorAll('.mermaid');
+      if (nodes.length) mermaid.run({ nodes }).catch(() => {});
+    } else {
+      els.content.innerHTML = '<p class="empty">Waiting for pages...</p>';
+      document.title = 'md-mcp';
+    }
+    if (opts.scrollTop) els.main.scrollTo(0, 0);
+    renderSidebar();
+  }
+
+  async function loadState() {
+    const unseen = new Set();
+    for (const s of state.sessions) {
+      s.pages.forEach((p, i) => { if (p && p.unseen) unseen.add(s.id + ':' + i); });
+    }
+    const res = await fetch('/api/state');
+    const data = await res.json();
+    state.sessions = data.sessions;
+    for (const s of state.sessions) {
+      s.pages.forEach((p, i) => { if (unseen.has(s.id + ':' + i)) p.unseen = true; });
+    }
+    if (!current() && state.sessions.length) {
+      selectSession(state.sessions[0].id);
+    } else {
+      const s = current();
+      if (s && state.tail && s.pages.length) state.pageIndex = s.pages.length - 1;
+      if (s && state.pageIndex >= s.pages.length) state.pageIndex = s.pages.length - 1;
+      showPage();
+    }
+  }
+
+  const es = new EventSource('/events');
+  es.onopen = () => { loadState(); };
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    let s = state.sessions.find((x) => x.id === ev.sessionId);
+    if (!s) {
+      s = { id: ev.sessionId, label: ev.sessionLabel, pages: [] };
+      state.sessions.push(s);
+    }
+    s.pages[ev.pageIndex] = ev.page;
+    if (!state.sessionId) { selectSession(s.id); return; }
+    if (s.id !== state.sessionId) { renderSidebar(); return; }
+    if (state.tail) {
+      const wasShowing = ev.pageIndex === state.pageIndex;
+      state.pageIndex = ev.pageIndex;
+      if (ev.type === 'page-updated' && wasShowing) {
+        showPage(); // page being viewed was updated in place, keep scroll position
+      } else {
+        showPage({ scrollTop: true });
+      }
+    } else if (ev.pageIndex === state.pageIndex) {
+      showPage(); // page being viewed was updated in place
+    } else {
+      ev.page.unseen = true;
+      renderSidebar();
+    }
+  };
+
+  els.session.onchange = () => selectSession(els.session.value);
+  els.prev.onclick = () => go(-1);
+  els.next.onclick = () => go(1);
+  els.tail.onclick = () => setTail(!state.tail);
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 't') setTail(!state.tail);
+  });
+</script>
+</body>
+</html>
