@@ -28,6 +28,7 @@ export function createApp() {
 
     if (req.method === 'POST' && url.pathname === '/publish') {
       let body = '';
+      req.setEncoding('utf8');
       for await (const chunk of req) body += chunk;
       let payload;
       try {

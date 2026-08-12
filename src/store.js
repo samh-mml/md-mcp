@@ -30,13 +30,20 @@ export function createStore() {
     if (page) {
       page.markdown = markdown;
       page.html = html;
-      if (title) page.title = title;
+      if (title) {
+        page.title = title;
+        page.titleExplicit = true;
+      } else if (!page.titleExplicit) {
+        const derived = markdown.match(/^#\s+(.+)$/m);
+        if (derived) page.title = derived[1].trim();
+      }
       page.updatedAt = now;
       updated = true;
     } else {
       page = {
         key: key ?? null,
         title: title || deriveTitle(markdown, session.pages.length),
+        titleExplicit: !!title,
         markdown,
         html,
         createdAt: now,
