@@ -204,9 +204,16 @@
   }
 
   async function loadState() {
+    const unseen = new Set();
+    for (const s of state.sessions) {
+      s.pages.forEach((p, i) => { if (p && p.unseen) unseen.add(s.id + ':' + i); });
+    }
     const res = await fetch('/api/state');
     const data = await res.json();
     state.sessions = data.sessions;
+    for (const s of state.sessions) {
+      s.pages.forEach((p, i) => { if (unseen.has(s.id + ':' + i)) p.unseen = true; });
+    }
     if (!current() && state.sessions.length) {
       selectSession(state.sessions[0].id);
     } else {
@@ -230,8 +237,13 @@
     if (!state.sessionId) { selectSession(s.id); return; }
     if (s.id !== state.sessionId) { renderSidebar(); return; }
     if (state.tail) {
+      const wasShowing = ev.pageIndex === state.pageIndex;
       state.pageIndex = ev.pageIndex;
-      showPage({ scrollTop: true });
+      if (ev.type === 'page-updated' && wasShowing) {
+        showPage(); // page being viewed was updated in place, keep scroll position
+      } else {
+        showPage({ scrollTop: true });
+      }
     } else if (ev.pageIndex === state.pageIndex) {
       showPage(); // page being viewed was updated in place
     } else {
