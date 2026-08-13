@@ -7,7 +7,7 @@ an MCP tool; you read, screenshot, or print it to PDF from a browser tab at
 ## Setup
 
     npm install
-    claude mcp add --scope user md-mcp -- node /home/muzzakhan/code/md-mcp/src/shim.js
+    claude mcp add --scope user md-mcp -- node "$PWD/src/shim.js"
 
 That is all. The shared daemon auto-starts on the first `publish` call and
 survives Claude Code restarts. History lives in memory only; restarting the
